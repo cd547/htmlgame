@@ -137,10 +137,26 @@ export class GameEngine {
         const randomResults = choice.randomResults || [];
         let randomResult = null;
         
-        // 如果有随机结果，随机选择一个
+        // 如果有随机结果，随机选择一个并计算确定值
         if (randomResults.length > 0) {
             const idx = Math.floor(this.random.random() * randomResults.length);
-            randomResult = randomResults[idx];
+            const selected = randomResults[idx];
+            if (selected.attr && (selected.minValue !== undefined || selected.maxValue !== undefined)) {
+                const min = selected.minValue || 0;
+                const max = selected.maxValue !== undefined ? selected.maxValue : min;
+                let value;
+                if (min === max) {
+                    value = min;
+                } else {
+                    value = Math.floor(this.random.random() * (max - min + 1)) + min;
+                }
+                if (selected.direction === 'negative') {
+                    value = -value;
+                }
+                randomResult = { ...selected, calculatedValue: value };
+            } else {
+                randomResult = selected;
+            }
         }
         
         // 更新该玩家的最新选择
@@ -326,24 +342,11 @@ export class GameEngine {
             
             const effectDescriptions = [];
             
-            // 应用随机结果效果（使用属性和值范围）
+            // 应用随机结果效果（使用预计算的值）
             if (choiceData.randomResult) {
                 const rr = choiceData.randomResult;
-                if (rr.attr && (rr.minValue !== undefined || rr.maxValue !== undefined)) {
-                    const min = rr.minValue || 0;
-                    const max = rr.maxValue !== undefined ? rr.maxValue : min;
-                    let value;
-                    if (min === max) {
-                        value = min;
-                    } else {
-                        value = Math.floor(Math.random() * (max - min + 1)) + min;
-                    }
-                    
-                    // 根据方向应用值
-                    if (rr.direction === 'negative') {
-                        value = -value;
-                    }
-                    
+                if (rr.attr && rr.calculatedValue !== undefined) {
+                    const value = rr.calculatedValue;
                     this.players.updateAttribute(playerId, rr.attr, value);
                     const currentVal = player.attributes[rr.attr] || 0;
                     const sign = value >= 0 ? '+' : '';

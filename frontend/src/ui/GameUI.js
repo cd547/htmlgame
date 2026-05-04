@@ -349,6 +349,11 @@ selectGame(gameId) {
 
         this.updatePlayersBar(state);
         this.updateDevPanel(state);
+
+        const endRoundBtn = document.getElementById('end-round-btn');
+        const totalPlayers = this.players.length;
+        const playersWhoChose = state.roundChoices?.length || 0;
+        endRoundBtn.disabled = playersWhoChose < totalPlayers;
     }
 
     updatePlayersBar(state) {

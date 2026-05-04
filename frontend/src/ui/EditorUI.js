@@ -804,7 +804,7 @@ this.inputs = {
                     <span>选项 ${index + 1}</span>
                     <span class="choice-delete" data-index="${index}">删除</span>
                 </div>
-                <input type="text" placeholder="选项文字" value="${choice.text || ''}" data-field="text" data-index="${index}">
+                <textarea placeholder="选项文字" data-field="text" data-index="${index}">${choice.text || ''}</textarea>
                 
                 <div class="choice-results">
                     <label>随机结果 (每个结果会随机应用到所选属性):</label>
@@ -819,7 +819,7 @@ this.inputs = {
                     <div class="results-list">
                         ${(choice.randomResults || []).map((result, rIdx) => `
                             <div class="result-item" data-choice="${index}" data-result="${rIdx}">
-                                <input type="text" placeholder="如：成功" value="${result.text || ''}" class="result-text" data-choice="${index}" data-result="${rIdx}">
+                                <textarea placeholder="如：成功" class="result-text" data-choice="${index}" data-result="${rIdx}">${result.text || ''}</textarea>
                                 <select class="result-direction" data-choice="${index}" data-result="${rIdx}">
                                     <option value="positive" ${result.direction === 'positive' || !result.direction ? 'selected' : ''}>正向 (+)</option>
                                     <option value="negative" ${result.direction === 'negative' ? 'selected' : ''}>负向 (-)</option>
