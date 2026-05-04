@@ -9,15 +9,14 @@ export class EventSystem {
         if (!node) {
             throw new Error(`节点不存在: ${nodeId}`);
         }
-        
-        if (node.isEnding) {
-            this.game.setGameState('ending');
-            return node;
-        }
-        
+
         this.history.push(nodeId);
         this.game.setCurrentNode(nodeId);
-        
+
+        if (node.isEnding) {
+            this.game.setGameState('ending');
+        }
+
         return node;
     }
     
@@ -36,7 +35,11 @@ export class EventSystem {
     getHistory() {
         return [...this.history];
     }
-    
+
+    loadHistory(history) {
+        this.history = history ? [...history] : [];
+    }
+
     getCurrentNodeId() {
         return this.history[this.history.length - 1];
     }

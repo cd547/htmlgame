@@ -1,6 +1,7 @@
 export class PlayerManager {
     constructor() {
         this.players = [];
+        this.attributeDefs = [];
     }
     
     clear() {
@@ -24,6 +25,7 @@ export class PlayerManager {
     }
     
     initAttributes(attributeDefs) {
+        this.attributeDefs = attributeDefs;
         for (const player of this.players) {
             player.attributes = {};
             for (const attr of attributeDefs) {
@@ -44,14 +46,32 @@ export class PlayerManager {
         const player = this.getPlayer(playerId);
         if (!player || player.attributes[attribute] === undefined) return;
         
-        player.attributes[attribute] = Math.max(0, player.attributes[attribute] + value);
+        const attrDef = this.attributeDefs.find(a => a.name === attribute);
+        const maxValue = attrDef?.max;
+        
+        let newValue = player.attributes[attribute] + value;
+        newValue = Math.max(0, newValue);
+        if (maxValue !== undefined) {
+            newValue = Math.min(newValue, maxValue);
+        }
+        
+        player.attributes[attribute] = newValue;
     }
     
     setAttribute(playerId, attribute, value) {
         const player = this.getPlayer(playerId);
         if (!player) return;
         
-        player.attributes[attribute] = value;
+        const attrDef = this.attributeDefs.find(a => a.name === attribute);
+        const maxValue = attrDef?.max;
+        
+        let finalValue = value;
+        finalValue = Math.max(0, finalValue);
+        if (maxValue !== undefined) {
+            finalValue = Math.min(finalValue, maxValue);
+        }
+        
+        player.attributes[attribute] = finalValue;
     }
     
     addItem(playerId, itemId, quantity = 1) {

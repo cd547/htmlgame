@@ -46,6 +46,9 @@ export class EditorUI {
         this.attributesList = document.getElementById('attributes-list');
         this.assetsList = document.getElementById('assets-list');
         this.storyCanvas = document.getElementById('story-canvas');
+        this.characterList = document.getElementById('character-list');
+
+        this.characters = [];
 
         this.panels = {
             gameMeta: document.getElementById('game-meta-panel'),
@@ -132,7 +135,8 @@ this.inputs = {
         document.getElementById('add-choice-btn').addEventListener('click', () => this.addChoice());
         document.getElementById('add-item-btn').addEventListener('click', () => this.showItemModal());
         document.getElementById('add-attr-btn').addEventListener('click', () => this.addAttribute());
-        
+        document.getElementById('add-character-btn').addEventListener('click', () => this.addCharacter());
+
         // 导出/导入
         document.getElementById('export-game-btn').addEventListener('click', () => this.exportGame());
         document.getElementById('import-game-input').addEventListener('change', (e) => this.importGame(e));
@@ -140,6 +144,152 @@ this.inputs = {
         this.inputs.speechRate.addEventListener('input', (e) => {
             this.inputs.speechRateValue.textContent = `${e.target.value}x`;
             this.updateCurrentGame();
+        });
+
+        this.choicesList.addEventListener('input', (e) => {
+            const target = e.target;
+            if (target.matches('[data-field="text"]')) {
+                const index = parseInt(target.dataset.index);
+                const field = target.dataset.field;
+                this.currentNode.choices[index][field] = target.value;
+                this.saveData();
+            } else if (target.matches('.result-text')) {
+                const cIdx = parseInt(target.dataset.choice);
+                const rIdx = parseInt(target.dataset.result);
+                this.currentNode.choices[cIdx].randomResults[rIdx].text = target.value;
+                this.saveData();
+            } else if (target.matches('.effect-min')) {
+                const cIdx = parseInt(target.dataset.choice);
+                const rIdx = parseInt(target.dataset.result);
+                const eIdx = parseInt(target.dataset.effect);
+                const result = this.currentNode.choices[cIdx].randomResults[rIdx];
+                
+                // 兼容旧格式
+                if (eIdx === 0 && !result.effects) {
+                    result.minValue = parseInt(target.value) || 0;
+                } else {
+                    if (!result.effects) result.effects = [];
+                    if (!result.effects[eIdx]) result.effects[eIdx] = { attr: '', minValue: 0, maxValue: 0, direction: 'positive' };
+                    result.effects[eIdx].minValue = parseInt(target.value) || 0;
+                }
+                this.saveData();
+            } else if (target.matches('.effect-max')) {
+                const cIdx = parseInt(target.dataset.choice);
+                const rIdx = parseInt(target.dataset.result);
+                const eIdx = parseInt(target.dataset.effect);
+                const result = this.currentNode.choices[cIdx].randomResults[rIdx];
+                
+                // 兼容旧格式
+                if (eIdx === 0 && !result.effects) {
+                    result.maxValue = parseInt(target.value) || 0;
+                } else {
+                    if (!result.effects) result.effects = [];
+                    if (!result.effects[eIdx]) result.effects[eIdx] = { attr: '', minValue: 0, maxValue: 0, direction: 'positive' };
+                    result.effects[eIdx].maxValue = parseInt(target.value) || 0;
+                }
+                this.saveData();
+            }
+        });
+
+        this.choicesList.addEventListener('change', (e) => {
+            const target = e.target;
+            if (target.matches('.effect-attr')) {
+                const cIdx = parseInt(target.dataset.choice);
+                const rIdx = parseInt(target.dataset.result);
+                const eIdx = parseInt(target.dataset.effect);
+                const result = this.currentNode.choices[cIdx].randomResults[rIdx];
+                
+                // 兼容旧格式
+                if (eIdx === 0 && !result.effects) {
+                    result.attr = target.value;
+                } else {
+                    if (!result.effects) result.effects = [];
+                    if (!result.effects[eIdx]) result.effects[eIdx] = { attr: '', minValue: 0, maxValue: 0, direction: 'positive' };
+                    result.effects[eIdx].attr = target.value;
+                }
+                this.saveData();
+            } else if (target.matches('.effect-direction')) {
+                const cIdx = parseInt(target.dataset.choice);
+                const rIdx = parseInt(target.dataset.result);
+                const eIdx = parseInt(target.dataset.effect);
+                const result = this.currentNode.choices[cIdx].randomResults[rIdx];
+                
+                // 兼容旧格式
+                if (eIdx === 0 && !result.effects) {
+                    result.direction = target.value;
+                } else {
+                    if (!result.effects) result.effects = [];
+                    if (!result.effects[eIdx]) result.effects[eIdx] = { attr: '', minValue: 0, maxValue: 0, direction: 'positive' };
+                    result.effects[eIdx].direction = target.value;
+                }
+                this.saveData();
+            }
+        });
+
+        this.choicesList.addEventListener('click', (e) => {
+            const target = e.target;
+            if (target.matches('.choice-delete')) {
+                const index = parseInt(target.dataset.index);
+                this.currentNode.choices.splice(index, 1);
+                this.saveData();
+                this.renderChoices();
+            } else if (target.matches('.add-result-btn')) {
+                const choiceIndex = parseInt(target.dataset.choice);
+                if (!this.currentNode.choices[choiceIndex].randomResults) {
+                    this.currentNode.choices[choiceIndex].randomResults = [];
+                }
+                // 使用旧格式，不包含weight
+                this.currentNode.choices[choiceIndex].randomResults.push({
+                    text: '',
+                    attr: '',
+                    direction: 'positive',
+                    minValue: 0,
+                    maxValue: 0
+                });
+                this.saveData();
+                this.renderChoices();
+            } else if (target.matches('.result-delete')) {
+                const cIdx = parseInt(target.dataset.choice);
+                const rIdx = parseInt(target.dataset.result);
+                this.currentNode.choices[cIdx].randomResults.splice(rIdx, 1);
+                this.saveData();
+                this.renderChoices();
+            } else if (target.matches('.add-effect-btn')) {
+                const cIdx = parseInt(target.dataset.choice);
+                const rIdx = parseInt(target.dataset.result);
+                const result = this.currentNode.choices[cIdx].randomResults[rIdx];
+                
+                // 如果没有effects数组，先创建并迁移旧格式数据
+                if (!result.effects) {
+                    result.effects = [{
+                        attr: result.attr || '',
+                        direction: result.direction || 'positive',
+                        minValue: result.minValue || 0,
+                        maxValue: result.maxValue || 0
+                    }];
+                    // 清除旧格式字段（可选，保持兼容）
+                }
+                
+                result.effects.push({
+                    attr: '',
+                    minValue: 0,
+                    maxValue: 0,
+                    direction: 'positive'
+                });
+                this.saveData();
+                this.renderChoices();
+            } else if (target.matches('.effect-delete')) {
+                const cIdx = parseInt(target.dataset.choice);
+                const rIdx = parseInt(target.dataset.result);
+                const eIdx = parseInt(target.dataset.effect);
+                const result = this.currentNode.choices[cIdx].randomResults[rIdx];
+                
+                if (result.effects && result.effects.length > 1) {
+                    result.effects.splice(eIdx, 1);
+                }
+                this.saveData();
+                this.renderChoices();
+            }
         });
 
         this.inputs.voiceSelect?.addEventListener('change', () => this.updateCurrentGame());
@@ -212,8 +362,12 @@ this.inputs = {
             const savedAttrs = localStorage.getItem('editor_attributes');
             this.attributes = savedAttrs ? JSON.parse(savedAttrs) : [];
 
+            const savedItems = localStorage.getItem('editor_items');
+            this.items = savedItems ? JSON.parse(savedItems) : [];
+
             this.renderGameList();
             this.renderAttributes();
+            this.renderItems();
 
             if (this.games.length > 0) {
                 await this.selectGame(this.games[0].id);
@@ -230,6 +384,7 @@ this.inputs = {
 
     saveData() {
         localStorage.setItem('editor_attributes', JSON.stringify(this.attributes));
+        localStorage.setItem('editor_items', JSON.stringify(this.items));
     }
     
     exportGame() {
@@ -237,17 +392,21 @@ this.inputs = {
             alert('请先选择一个游戏');
             return;
         }
-        
+
         this.updateCurrentGame();
-        
+
         const exportData = {
             version: '1.0',
             exportedAt: new Date().toISOString(),
-            game: this.currentGame,
+            game: {
+                ...this.currentGame,
+                nodes: undefined
+            },
             attributes: this.attributes,
-            items: this.items
+            items: this.items,
+            characters: this.characters
         };
-        
+
         const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -313,6 +472,7 @@ this.inputs = {
                     gameData = importData.game;
                     attrs = importData.attributes || [];
                     items = importData.items || [];
+                    this.characters = importData.characters || [];
                 }
                 // 检查是否是后端保存的格式（包含script字段）
                 else if (importData.script && importData.script.meta) {
@@ -332,6 +492,7 @@ this.inputs = {
                     };
                     attrs = script.config?.playerAttributes || [];
                     items = script.config?.itemTypes || [];
+                    this.characters = script.characters || [];
                     
                     // 转换节点
                     if (script.story) {
@@ -343,9 +504,13 @@ this.inputs = {
                                 title: node.title || '',
                                 narrative: node.narrative || '',
                                 background: node.background || '',
+                                backgroundAssetId: node.backgroundAssetId || null,
                                 video: node.video || '',
+                                videoAssetId: node.videoAssetId || null,
                                 bgm: node.bgm || '',
+                                bgmAssetId: node.bgmAssetId || null,
                                 nextNode: node.nextNode || null,
+                                isStart: node.isStart || false,
                                 isEnding: node.isEnding || false,
                                 choices: node.choices || []
                             });
@@ -394,9 +559,51 @@ this.inputs = {
                 
                 // 加载导入的数据
                 this.currentGame = gameData;
+
+                if (!this.currentGame.script) {
+                    this.currentGame.script = {};
+                }
+                if (!this.currentGame.script.meta) {
+                    this.currentGame.script.meta = {
+                        name: this.currentGame.name,
+                        version: this.currentGame.version || '1.0.0',
+                        description: this.currentGame.description || '',
+                        minPlayers: this.currentGame.minPlayers || 2,
+                        maxPlayers: this.currentGame.maxPlayers || 8
+                    };
+                }
+                if (!this.currentGame.script.config) {
+                    this.currentGame.script.config = {
+                        playerAttributes: [],
+                        itemTypes: []
+                    };
+                }
+
+                if (!this.currentGame.script.story && this.currentGame.nodes) {
+                    this.currentGame.script.story = {};
+                    for (const node of this.currentGame.nodes) {
+                        this.currentGame.script.story[node.id] = {
+                            title: node.title || '',
+                            narrative: node.narrative || '',
+                            background: node.background || '',
+                            backgroundAssetId: node.backgroundAssetId || null,
+                            video: node.video || '',
+                            videoAssetId: node.videoAssetId || null,
+                            bgm: node.bgm || '',
+                            bgmAssetId: node.bgmAssetId || null,
+                            nextNode: node.nextNode || null,
+                            isStart: node.isStart || false,
+                            isEnding: node.isEnding || false,
+                            choices: node.choices || []
+                        };
+                    }
+                }
+
                 this.attributes = attrs;
                 this.items = items;
-                
+                this.characters = importData.characters || [];
+                this.renderCharacters();
+
                 // 添加到游戏列表
                 this.games.push(gameData);
                 
@@ -586,13 +793,20 @@ this.inputs = {
         
         this.items = config.itemTypes || [];
         this.attributes = config.playerAttributes || [];
+        this.characters = script.characters || [];
         this.currentGame.nodes = this.convertStoryToNodes(script.story || {});
-        
+
         this.renderAttributes();
+        this.renderCharacters();
         this.renderItems();
         await this.loadAssetsForCurrentGame();
         this.renderNodeTree();
         this.renderStoryViz();
+
+        // 更新最大玩家数
+        if (this.characters.length > 0) {
+            this.inputs.maxPlayers.value = this.characters.length;
+        }
 
         this.panels.nodeEditor.classList.add('hidden');
         this.panels.items.classList.add('hidden');
@@ -600,7 +814,13 @@ this.inputs = {
         this.panels.storyViz.classList.add('hidden');
         this.panels.gameMeta.classList.remove('hidden');
 
-        this.renderGameList();
+        // 根据当前激活的tab决定渲染方式
+        const activeTab = document.querySelector('.tab-btn.active');
+        if (activeTab && activeTab.dataset.panel === 'game-info') {
+            this.renderGameList();
+        } else {
+            this.renderSelectedGameOnly();
+        }
     }
 
     updateCurrentGame() {
@@ -610,7 +830,7 @@ this.inputs = {
         this.currentGame.version = this.inputs.gameVersion.value;
         this.currentGame.description = this.inputs.gameDescription.value;
         this.currentGame.minPlayers = parseInt(this.inputs.minPlayers.value) || 2;
-        this.currentGame.maxPlayers = parseInt(this.inputs.maxPlayers.value) || 8;
+        this.currentGame.maxPlayers = this.characters.length > 0 ? this.characters.length : (parseInt(this.inputs.maxPlayers.value) || 8);
         this.currentGame.voice = this.inputs.voiceSelect?.value || '';
         this.currentGame.speechEnabled = this.inputs.speechEnabled?.checked ?? true;
         this.currentGame.speechRate = parseFloat(this.inputs.speechRate?.value) || 1.0;
@@ -711,7 +931,6 @@ this.inputs = {
 
         this.loadAndShowAssetPreviews();
 
-        // 节点级别的跳转目标 - 填充下拉选择
         if (this.inputs.nodeNextNode) {
             this.renderNodeOptions();
             this.inputs.nodeNextNode.value = this.currentNode.nextNode || '';
@@ -724,6 +943,15 @@ this.inputs = {
         this.panels.assets.classList.add('hidden');
         this.panels.storyViz.classList.add('hidden');
         this.panels.nodeEditor.classList.remove('hidden');
+
+        const sidebarGameList = document.getElementById('sidebar-game-list');
+        const sidebarNodeTree = document.getElementById('sidebar-node-tree');
+        sidebarGameList.classList.remove('hidden');
+        sidebarNodeTree.classList.remove('hidden');
+        this.renderSelectedGameOnly();
+
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector('.tab-btn[data-panel="node-editor"]').classList.add('active');
 
         this.renderNodeTree();
     }
@@ -796,41 +1024,54 @@ this.inputs = {
     renderChoices() {
         if (!this.currentNode) return;
 
-        const attrOptions = this.attributes.map(a => `<option value="${a.name}">${a.name}</option>`).join('');
-
         this.choicesList.innerHTML = this.currentNode.choices.map((choice, index) => `
             <div class="choice-item" data-index="${index}">
                 <div class="choice-header">
                     <span>选项 ${index + 1}</span>
-                    <span class="choice-delete" data-index="${index}">删除</span>
+                    <span class="choice-delete" data-index="${index}">×</span>
                 </div>
                 <textarea placeholder="选项文字" data-field="text" data-index="${index}">${choice.text || ''}</textarea>
                 
                 <div class="choice-results">
-                    <label>随机结果 (每个结果会随机应用到所选属性):</label>
-                    <div class="result-header">
-                        <span>结果文字</span>
-                        <span>正负向</span>
-                        <span>属性</span>
-                        <span>最小值</span>
-                        <span>最大值</span>
-                        <span></span>
-                    </div>
+                    <label>随机结果:</label>
                     <div class="results-list">
                         ${(choice.randomResults || []).map((result, rIdx) => `
-                            <div class="result-item" data-choice="${index}" data-result="${rIdx}">
-                                <textarea placeholder="如：成功" class="result-text" data-choice="${index}" data-result="${rIdx}">${result.text || ''}</textarea>
-                                <select class="result-direction" data-choice="${index}" data-result="${rIdx}">
-                                    <option value="positive" ${result.direction === 'positive' || !result.direction ? 'selected' : ''}>正向 (+)</option>
-                                    <option value="negative" ${result.direction === 'negative' ? 'selected' : ''}>负向 (-)</option>
-                                </select>
-                                <select class="result-attr" data-choice="${index}" data-result="${rIdx}">
-                                    <option value="">选择</option>
-                                    ${attrOptions}
-                                </select>
-                                <input type="number" placeholder="0" value="${result.minValue !== undefined ? result.minValue : ''}" class="result-min" data-choice="${index}" data-result="${rIdx}">
-                                <input type="number" placeholder="0" value="${result.maxValue !== undefined ? result.maxValue : ''}" class="result-max" data-choice="${index}" data-result="${rIdx}">
-                                <span class="result-delete" data-choice="${index}" data-result="${rIdx}">×</span>
+                            <div class="result-group">
+                                <div class="result-header-row">
+                                    <span class="result-delete" data-choice="${index}" data-result="${rIdx}">×</span>
+                                </div>
+                                <textarea placeholder="结果文字（如：成功）" class="result-text" data-choice="${index}" data-result="${rIdx}">${result.text || ''}</textarea>
+                                
+                                <div class="result-effects">
+                                    <div class="effects-header">
+                                        <span>属性</span>
+                                        <span>正负向</span>
+                                        <span>最小值</span>
+                                        <span>最大值</span>
+                                        <span></span>
+                                    </div>
+                                    <div class="effects-list">
+                                        ${(() => {
+                                            const effects = result.effects || [{ attr: result.attr, direction: result.direction, minValue: result.minValue, maxValue: result.maxValue }];
+                                            return effects.map((effect, eIdx) => `
+                                                <div class="effect-item" data-choice="${index}" data-result="${rIdx}" data-effect="${eIdx}">
+                                                    <select class="effect-attr" data-choice="${index}" data-result="${rIdx}" data-effect="${eIdx}">
+                                                        <option value="">选择属性</option>
+                                                        ${this.attributes.map(a => `<option value="${a.name}" ${effect.attr === a.name ? 'selected' : ''}>${a.name}</option>`).join('')}
+                                                    </select>
+                                                    <select class="effect-direction" data-choice="${index}" data-result="${rIdx}" data-effect="${eIdx}">
+                                                        <option value="positive" ${effect.direction === 'positive' || !effect.direction ? 'selected' : ''}>正向 (+)</option>
+                                                        <option value="negative" ${effect.direction === 'negative' ? 'selected' : ''}>负向 (-)</option>
+                                                    </select>
+                                                    <input type="number" placeholder="0" value="${effect.minValue !== undefined ? effect.minValue : ''}" class="effect-min" data-choice="${index}" data-result="${rIdx}" data-effect="${eIdx}">
+                                                    <input type="number" placeholder="0" value="${effect.maxValue !== undefined ? effect.maxValue : ''}" class="effect-max" data-choice="${index}" data-result="${rIdx}" data-effect="${eIdx}">
+                                                    <span class="effect-delete" data-choice="${index}" data-result="${rIdx}" data-effect="${eIdx}">×</span>
+                                                </div>
+                                            `).join('');
+                                        })()}
+                                    </div>
+                                    <button class="btn small add-effect-btn" data-choice="${index}" data-result="${rIdx}">+ 添加属性效果</button>
+                                </div>
                             </div>
                         `).join('')}
                     </div>
@@ -838,108 +1079,6 @@ this.inputs = {
                 </div>
             </div>
         `).join('');
-
-        this.choicesList.querySelectorAll('.choice-item input[data-field]').forEach(input => {
-            input.addEventListener('input', (e) => {
-                const index = parseInt(e.target.dataset.index);
-                const field = e.target.dataset.field;
-                this.currentNode.choices[index][field] = e.target.value;
-                this.saveData();
-            });
-        });
-
-        this.choicesList.querySelectorAll('.choice-delete').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const index = parseInt(btn.dataset.index);
-                this.currentNode.choices.splice(index, 1);
-                this.saveData();
-                this.renderChoices();
-            });
-        });
-
-        this.choicesList.querySelectorAll('.add-result-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const choiceIndex = parseInt(btn.dataset.choice);
-                if (!this.currentNode.choices[choiceIndex].randomResults) {
-                    this.currentNode.choices[choiceIndex].randomResults = [];
-                }
-                this.currentNode.choices[choiceIndex].randomResults.push({
-                    text: '',
-                    weight: 50,
-                    attr: '',
-                    minValue: 0,
-                    maxValue: 0
-                });
-                this.saveData();
-                this.renderChoices();
-            });
-        });
-
-        this.choicesList.querySelectorAll('.result-text').forEach(input => {
-            input.addEventListener('input', (e) => {
-                const cIdx = parseInt(e.target.dataset.choice);
-                const rIdx = parseInt(e.target.dataset.result);
-                this.currentNode.choices[cIdx].randomResults[rIdx].text = e.target.value;
-                this.saveData();
-            });
-        });
-
-        this.choicesList.querySelectorAll('.result-weight').forEach(input => {
-            input.addEventListener('input', (e) => {
-                const cIdx = parseInt(e.target.dataset.choice);
-                const rIdx = parseInt(e.target.dataset.result);
-                this.currentNode.choices[cIdx].randomResults[rIdx].weight = parseInt(e.target.value) || 0;
-                this.saveData();
-            });
-        });
-
-        this.choicesList.querySelectorAll('.result-attr').forEach(select => {
-            const cIdx = parseInt(select.dataset.choice);
-            const rIdx = parseInt(select.dataset.result);
-            select.value = this.currentNode.choices[cIdx].randomResults[rIdx].attr || '';
-            select.addEventListener('change', (e) => {
-                this.currentNode.choices[cIdx].randomResults[rIdx].attr = e.target.value;
-                this.saveData();
-            });
-        });
-        
-        this.choicesList.querySelectorAll('.result-direction').forEach(select => {
-            const cIdx = parseInt(select.dataset.choice);
-            const rIdx = parseInt(select.dataset.result);
-            select.value = this.currentNode.choices[cIdx].randomResults[rIdx].direction || 'positive';
-            select.addEventListener('change', (e) => {
-                this.currentNode.choices[cIdx].randomResults[rIdx].direction = e.target.value;
-                this.saveData();
-            });
-        });
-
-        this.choicesList.querySelectorAll('.result-min').forEach(input => {
-            input.addEventListener('input', (e) => {
-                const cIdx = parseInt(e.target.dataset.choice);
-                const rIdx = parseInt(e.target.dataset.result);
-                this.currentNode.choices[cIdx].randomResults[rIdx].minValue = parseInt(e.target.value) || 0;
-                this.saveData();
-            });
-        });
-
-        this.choicesList.querySelectorAll('.result-max').forEach(input => {
-            input.addEventListener('input', (e) => {
-                const cIdx = parseInt(e.target.dataset.choice);
-                const rIdx = parseInt(e.target.dataset.result);
-                this.currentNode.choices[cIdx].randomResults[rIdx].maxValue = parseInt(e.target.value) || 0;
-                this.saveData();
-            });
-        });
-
-        this.choicesList.querySelectorAll('.result-delete').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const cIdx = parseInt(btn.dataset.choice);
-                const rIdx = parseInt(btn.dataset.result);
-                this.currentNode.choices[cIdx].randomResults.splice(rIdx, 1);
-                this.saveData();
-                this.renderChoices();
-            });
-        });
     }
 
     addChoice() {
@@ -1104,11 +1243,14 @@ this.inputs = {
                         始终显示
                     </label>
                 </div>
+                <div class="attr-row">
+                    <textarea class="attr-description" placeholder="属性描述（选填）" data-index="${index}" data-field="description">${attr.description || ''}</textarea>
+                </div>
                 <span class="attr-delete" data-index="${index}">×</span>
             </div>
         `).join('');
 
-        this.attributesList.querySelectorAll('.attribute-item input').forEach(input => {
+        this.attributesList.querySelectorAll('.attribute-item input, .attribute-item textarea').forEach(input => {
             input.addEventListener('input', (e) => {
                 const index = parseInt(e.target.dataset.index);
                 const field = e.target.dataset.field;
@@ -1146,15 +1288,98 @@ this.inputs = {
     }
 
     addAttribute() {
-        this.attributes.push({ 
-            id: this.generateAttrId(), 
-            name: '新属性', 
-            default: 100, 
-            min: 0, 
-            max: 100 
+        this.attributes.push({
+            id: this.generateAttrId(),
+            name: '新属性',
+            default: 100,
+            min: 0,
+            max: 100,
+            description: ''
         });
         this.saveData();
         this.renderAttributes();
+    }
+
+    generateCharacterId() {
+        let id, exists;
+        do {
+            id = 'char_' + Math.random().toString(36).substr(2, 9);
+            exists = this.characters.some(c => c.id === id);
+        } while (exists);
+        return id;
+    }
+
+    addCharacter() {
+        const defaultAttrValues = {};
+        this.attributes.forEach(attr => {
+            defaultAttrValues[attr.id] = attr.default || 0;
+        });
+
+        this.characters.push({
+            id: this.generateCharacterId(),
+            name: '新角色',
+            attrValues: defaultAttrValues
+        });
+        this.saveData();
+        this.renderCharacters();
+    }
+
+    deleteCharacter(index) {
+        this.characters.splice(index, 1);
+        this.saveData();
+        this.renderCharacters();
+    }
+
+    renderCharacters() {
+        if (this.characters.length === 0) {
+            this.characterList.innerHTML = '<div class="empty-state"><p>暂无角色</p></div>';
+            return;
+        }
+
+        this.characterList.innerHTML = this.characters.map((char, index) => {
+            const attrInputs = this.attributes.map(attr => `
+                <div class="character-attr">
+                    <label>${attr.name}:</label>
+                    <input type="number" value="${char.attrValues[attr.id] ?? attr.default ?? 0}"
+                           data-char-index="${index}" data-attr-id="${attr.id}">
+                </div>
+            `).join('');
+
+            return `
+                <div class="character-item">
+                    <div class="character-header">
+                        <input type="text" value="${char.name || ''}" placeholder="角色名称"
+                               data-char-index="${index}" data-field="name">
+                        <span class="character-delete" data-char-index="${index}">×</span>
+                    </div>
+                    <div class="character-attrs">
+                        ${attrInputs}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        this.characterList.querySelectorAll('.character-item input').forEach(input => {
+            input.addEventListener('input', (e) => {
+                const charIndex = parseInt(e.target.dataset.charIndex);
+                const field = e.target.dataset.field;
+                const attrId = e.target.dataset.attrId;
+
+                if (field === 'name') {
+                    this.characters[charIndex].name = e.target.value;
+                } else if (attrId) {
+                    this.characters[charIndex].attrValues[attrId] = parseInt(e.target.value) || 0;
+                }
+                this.saveData();
+            });
+        });
+
+        this.characterList.querySelectorAll('.character-delete').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const index = parseInt(btn.dataset.charIndex);
+                this.deleteCharacter(index);
+            });
+        });
     }
 
     async loadAssetsForCurrentGame() {
@@ -1653,13 +1878,10 @@ this.inputs = {
         }
 
         const nodes = this.currentGame.nodes;
-        const canvasWidth = this.storyCanvas.offsetWidth || 600;
         const nodeWidth = 120;
         const nodeHeight = 60;
         const spacingX = 150;
         const spacingY = 100;
-
-        let svgContent = '<svg width="100%" height="100%">';
 
         nodes.forEach((node, index) => {
             const row = Math.floor(index / 3);
@@ -1671,24 +1893,41 @@ this.inputs = {
             node._vizY = y;
         });
 
+        let svgLines = '';
         nodes.forEach(node => {
+            if (node.nextNode) {
+                const targetNode = nodes.find(n => n.id === node.nextNode);
+                if (targetNode && targetNode._vizX !== undefined) {
+                    svgLines += `<line class="story-connection" x1="${node._vizX + nodeWidth}" y1="${node._vizY + nodeHeight/2}" x2="${targetNode._vizX}" y2="${targetNode._vizY + nodeHeight/2}"/>`;
+                }
+            }
             if (node.choices) {
                 node.choices.forEach(choice => {
-                    const targetNode = nodes.find(n => n.id === choice.target);
-                    if (targetNode && targetNode._vizX !== undefined) {
-                        svgContent += `<line class="story-connection" x1="${node._vizX + nodeWidth/2}" y1="${node._vizY + nodeHeight/2}" x2="${targetNode._vizX + nodeWidth/2}" y2="${targetNode._vizY + nodeHeight/2}"/>`;
+                    if (choice.target) {
+                        const targetNode = nodes.find(n => n.id === choice.target);
+                        if (targetNode && targetNode._vizX !== undefined) {
+                            svgLines += `<line class="story-connection choice-connection" x1="${node._vizX + nodeWidth/2}" y1="${node._vizY + nodeHeight}" x2="${targetNode._vizX + nodeWidth/2}" y2="${targetNode._vizY}"/>`;
+                        }
                     }
                 });
             }
         });
 
-        svgContent += '</svg>';
+        const svgWidth = 50 + 3 * spacingX + nodeWidth + 50;
+        const svgHeight = Math.ceil(nodes.length / 3) * spacingY + nodeHeight + 50;
 
-        this.storyCanvas.innerHTML = svgContent + nodes.map(node => `
-            <div class="story-node" style="left: ${node._vizX}px; top: ${node._vizY}px;" data-id="${node.id}">
-                ${node.title || '未命名'}
+        this.storyCanvas.innerHTML = `
+            <svg class="story-svg" width="${svgWidth}" height="${svgHeight}" style="position: absolute; top: 0; left: 0;">
+                ${svgLines}
+            </svg>
+            <div class="story-nodes-container">
+                ${nodes.map(node => `
+                    <div class="story-node ${this.currentNode && this.currentNode.id === node.id ? 'selected' : ''}" style="left: ${node._vizX}px; top: ${node._vizY}px;" data-id="${node.id}">
+                        ${node.title || '未命名'}
+                    </div>
+                `).join('')}
             </div>
-        `).join('');
+        `;
 
         this.storyCanvas.querySelectorAll('.story-node').forEach(nodeEl => {
             nodeEl.addEventListener('click', () => {
@@ -1737,7 +1976,8 @@ this.inputs = {
                         min: attr.min,
                         max: attr.max,
                         isMain: attr.isMain || false,
-                        showAlways: attr.showAlways || false
+                        showAlways: attr.showAlways || false,
+                        description: attr.description || ''
                     })),
                     itemTypes: this.items.map(item => ({
                         id: item.id,
@@ -1750,6 +1990,7 @@ this.inputs = {
                     })),
                     gameState: {}
                 },
+                characters: this.characters,
                 story: {}
             }
         };
@@ -1921,25 +2162,86 @@ this.inputs = {
     async showPanel(panelName) {
         Object.values(this.panels).forEach(panel => panel.classList.add('hidden'));
 
-        if (panelName === 'node-editor') {
-            if (!this.currentNode) {
-                this.panels.gameMeta.classList.remove('hidden');
+        const sidebarGameList = document.getElementById('sidebar-game-list');
+        const sidebarNodeTree = document.getElementById('sidebar-node-tree');
+
+        if (panelName === 'game-info') {
+            this.panels.gameMeta.classList.remove('hidden');
+            sidebarGameList.classList.remove('hidden');
+            sidebarNodeTree.classList.add('hidden');
+            this.renderGameList();
+        } else if (panelName === 'node-editor') {
+            if (this.currentGame) {
+                sidebarGameList.classList.remove('hidden');
+                sidebarNodeTree.classList.remove('hidden');
+                this.renderSelectedGameOnly();
             } else {
+                sidebarGameList.classList.remove('hidden');
+                sidebarNodeTree.classList.add('hidden');
+            }
+            if (!this.currentNode && this.currentGame?.nodes?.length > 0) {
+                this.selectNode(this.currentGame.nodes[0].id);
+            }
+            if (this.currentNode) {
                 this.panels.nodeEditor.classList.remove('hidden');
+            } else {
+                this.panels.gameMeta.classList.remove('hidden');
             }
         } else if (panelName === 'items') {
             this.panels.items.classList.remove('hidden');
+            sidebarGameList.classList.remove('hidden');
+            sidebarNodeTree.classList.add('hidden');
+            if (this.currentGame) {
+                this.renderSelectedGameOnly();
+            } else {
+                this.renderGameList();
+            }
             await this.reloadGameData();
             this.renderItems();
         } else if (panelName === 'assets') {
             this.panels.assets.classList.remove('hidden');
+            sidebarGameList.classList.remove('hidden');
+            sidebarNodeTree.classList.add('hidden');
+            if (this.currentGame) {
+                this.renderSelectedGameOnly();
+            } else {
+                this.renderGameList();
+            }
             await this.loadAssetsForCurrentGame();
             this.renderAssets();
         } else if (panelName === 'storyViz') {
             this.panels.storyViz.classList.remove('hidden');
+            sidebarGameList.classList.remove('hidden');
+            sidebarNodeTree.classList.add('hidden');
+            if (this.currentGame) {
+                this.renderSelectedGameOnly();
+            } else {
+                this.renderGameList();
+            }
             await this.reloadGameData();
             this.renderStoryViz();
         }
+    }
+
+    renderSelectedGameOnly() {
+        if (!this.currentGame) return;
+
+        const container = document.getElementById('game-list');
+        const coverPath = this.currentGame.cover_image_filepath || this.currentGame.coverImageFilepath;
+        const coverStyle = coverPath
+            ? `style="background-image: url('${coverPath}'); background-size: cover; background-position: center;"`
+            : '';
+        const coverClass = coverPath ? 'has-cover' : 'no-cover';
+
+        container.innerHTML = `
+            <div class="list-item ${coverClass} selected" data-id="${this.currentGame.id}" ${coverStyle}>
+                <span class="game-name">${this.currentGame.name || '未命名游戏'}</span>
+            </div>
+        `;
+
+        container.querySelector('.list-item').addEventListener('click', () => {
+            this.selectGame(this.currentGame.id);
+        });
     }
 
     async reloadGameData() {

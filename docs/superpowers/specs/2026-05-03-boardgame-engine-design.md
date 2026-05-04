@@ -1472,6 +1472,270 @@ frontend/
 - [ ] 开发者调试面板：实时查看剧情状态、玩家状态、游戏日志
 - [ ] 后端服务正常运行
 - [ ] SQLite 数据库存储游戏数据
+
+---
+
+## 11. 角色管理系统
+
+### 11.1 角色定义
+
+游戏支持预设角色系统，角色具有固定的初始属性：
+
+```javascript
+// 角色定义
+const characters = [
+  {
+    id: "char_1",
+    name: "勇士",
+    description: "勇敢的战士",
+    avatar: "warrior.png",
+    attributes: {
+      health: 120,
+      sanity: 80,
+      attack: 15,
+      defense: 10
+    }
+  },
+  {
+    id: "char_2",
+    name: "法师",
+    description: "神秘的施法者",
+    avatar: "mage.png", 
+    attributes: {
+      health: 80,
+      sanity: 120,
+      attack: 20,
+      defense: 5
+    }
+  }
+];
+```
+
+### 11.2 角色选择界面
+
+游戏开始前，玩家从预设角色列表中选择角色：
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  新游戏 - 恐怖屋                    上一步 ←                │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│   玩家人数:    [-] 2 [────●────] 8 [+]                     │
+│                                                             │
+│   选择角色:                                                 │
+│   ┌─────────────────────────────────────────────────────┐   │
+│   │ 玩家1: ▼ [勇士___________]  玩家2: ▼ [法师___________]   │
+│   │ 玩家3: ▼ [+ 添加玩家]                                │   │
+│   └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│                        [开始游戏]                           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 11.3 角色数据导入导出
+
+角色数据会随游戏数据一起导入导出：
+
+```javascript
+// 导出格式
+const exportData = {
+  version: '1.0',
+  exportedAt: '2026-05-03T10:00:00Z',
+  game: { ... },
+  attributes: [...],
+  items: [...],
+  characters: [...],  // 角色数据
+};
+```
+
+---
+
+## 12. 编辑器布局设计
+
+### 12.1 编辑器主界面
+
+编辑器采用三栏布局：
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│  游戏编辑器                      [文件] [编辑] [帮助]          │
+├───────────────┬───────────────────────────┬───────────────────┤
+│               │                           │                   │
+│   左侧栏      │      主编辑区              │     右侧属性面板   │
+│   (游戏列表)  │                           │                   │
+│               │                           │                   │
+│   • 游戏列表  │   ┌───────────────────┐   │   • 节点属性      │
+│   • 剧情节点  │   │   游戏信息编辑    │   │   • 选项配置      │
+│               │   └───────────────────┘   │   • 效果设置      │
+│               │                           │                   │
+└───────────────┴───────────────────────────┴───────────────────┘
+```
+
+### 12.2 左侧栏动态内容
+
+左侧栏根据当前选中的标签页显示不同内容：
+
+| 标签页 | 游戏列表 | 剧情节点 |
+|--------|----------|----------|
+| 游戏信息 | 显示所有游戏 | 隐藏 |
+| 节点编辑 | 只显示选中游戏 | 显示 |
+| 物品管理 | 只显示选中游戏 | 隐藏 |
+| 素材管理 | 只显示选中游戏 | 隐藏 |
+| 剧情可视化 | 只显示选中游戏 | 隐藏 |
+
+### 12.3 删除权限控制
+
+- **游戏信息标签**：可删除游戏（显示删除按钮）
+- **其他标签**：不可删除游戏（隐藏删除按钮）
+
+---
+
+## 13. 多属性效果系统
+
+### 13.1 随机结果多属性支持
+
+每个随机结果支持一对多的属性效果配置：
+
+```javascript
+// 单个属性效果（旧格式 - 兼容）
+{
+  text: "成功逃脱",
+  attr: "勇气",
+  direction: "positive",
+  minValue: 1,
+  maxValue: 3
+}
+
+// 多个属性效果（新格式）
+{
+  text: "成功逃脱",
+  effects: [
+    { attr: "勇气", direction: "positive", minValue: 1, maxValue: 3 },
+    { attr: "智慧", direction: "positive", minValue: 0, maxValue: 2 },
+    { attr: "恐惧", direction: "negative", minValue: 1, maxValue: 2 }
+  ]
+}
+```
+
+### 13.2 属性效果配置
+
+每个属性效果包含以下配置：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| attr | string | 属性名称 |
+| direction | string | 正负向：`positive` 或 `negative` |
+| minValue | number | 最小值 |
+| maxValue | number | 最大值 |
+
+### 13.3 游戏运行时计算
+
+游戏运行时，每个属性效果会独立计算随机值：
+
+```javascript
+// 计算逻辑
+for (const effect of result.effects) {
+  const min = effect.minValue || 0;
+  const max = effect.maxValue !== undefined ? effect.maxValue : min;
+  let value = (min === max) ? min : random.range(min, max);
+  if (effect.direction === 'negative') {
+    value = -value;
+  }
+  player.updateAttribute(effect.attr, value);
+}
+```
+
+### 13.4 属性值限制
+
+玩家属性值会被限制在定义的范围内：
+
+```javascript
+// 属性定义
+{ id: "health", name: "生命值", default: 100, min: 0, max: 100 }
+
+// 更新时自动限制
+updateAttribute(playerId, attribute, value) {
+  const attrDef = this.getAttributeDef(attribute);
+  const current = this.players[playerId].attributes[attribute];
+  const newValue = Math.max(attrDef.min, Math.min(attrDef.max, current + value));
+  this.players[playerId].attributes[attribute] = newValue;
+}
+```
+
+---
+
+## 14. 属性增减操作位置
+
+### 14.1 架构说明
+
+本项目采用前后端分离架构：
+
+| 操作 | 位置 | 说明 |
+|------|------|------|
+| 游戏数据存储 | 后端 | SQLite 数据库 |
+| 游戏脚本读取 | 前端调用后端 API | 通过 `/api/games/:id/script` |
+| 属性增减计算 | 前端 | 运行时执行 |
+| 玩家状态管理 | 前端 | 内存中维护 |
+
+### 14.2 属性更新流程
+
+```
+前端加载游戏脚本 → 初始化游戏引擎 → 玩家选择选项 → 
+计算随机结果 → 更新玩家属性 → 触发状态回调
+```
+
+### 14.3 关键代码位置
+
+属性更新在前端 `PlayerManager.js` 中执行：
+
+```javascript
+// frontend/src/engine/PlayerManager.js
+updateAttribute(playerId, attribute, value) {
+  // 检查属性定义
+  const attrDef = this.attributeDefinitions.find(a => a.name === attribute);
+  if (!attrDef) return;
+  
+  // 获取当前值
+  const player = this.players[playerId];
+  let currentValue = player.attributes[attribute] || attrDef.default;
+  
+  // 计算新值（限制在 min-max 范围内）
+  let newValue = currentValue + value;
+  newValue = Math.max(attrDef.min, Math.min(attrDef.max, newValue));
+  
+  // 更新属性
+  player.attributes[attribute] = newValue;
+}
+```
+
+---
+
+## 15. 更新日志
+
+### 2026-05-04 更新
+
+1. **角色管理系统**
+   - 新增预设角色定义
+   - 玩家选择界面改为下拉框选择角色
+   - 角色数据支持导入导出
+
+2. **编辑器布局优化**
+   - 左侧栏根据标签页动态显示内容
+   - 游戏信息标签显示所有游戏，其他标签只显示选中游戏
+   - 删除权限控制：仅游戏信息标签可删除游戏
+
+3. **多属性效果系统**
+   - 随机结果支持一对多属性效果
+   - 每个结果可添加多个属性变化
+   - 游戏运行时正确处理多属性效果
+
+4. **属性值限制**
+   - 属性更新时自动限制在定义范围内
+   - 防止属性超过最大值或低于最小值
+
+5. **导入导出兼容性**
+   - 支持新旧格式的属性效果
+   - 完整导入导出角色数据
 - [ ] REST API 正确响应
 - [ ] 素材上传到服务器并可访问
 

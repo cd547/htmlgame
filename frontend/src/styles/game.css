@@ -19,10 +19,25 @@ body {
 
 .screen {
     display: none;
+    position: relative;
 }
 
 .screen.active {
     display: block;
+}
+
+#main-menu {
+    padding-top: 20px;
+}
+
+#main-menu h1 {
+    padding-top: 60px;
+}
+
+#editor-btn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
 }
 
 h1, h2, h3 {
@@ -233,25 +248,115 @@ h3 {
     margin: 20px 0;
 }
 
-.player-input {
+.character-select-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    font-size: 1rem;
+}
+
+.selected-characters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+    min-height: 50px;
+    padding: 15px;
+    background: #2a2a3e;
+    border-radius: 8px;
+}
+
+.selected-character {
     display: flex;
     align-items: center;
-    margin-bottom: 12px;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #3b3b4f;
+    border: 2px solid #6366f1;
+    border-radius: 20px;
+    font-size: 0.9rem;
 }
 
-.player-input label {
-    width: 80px;
-    font-size: 1rem;
+.selected-character .remove-char {
+    cursor: pointer;
+    color: #ef4444;
+    font-weight: bold;
 }
 
-.player-input input {
-    flex: 1;
-    padding: 10px;
-    border: 1px solid #3b3b4f;
-    border-radius: 6px;
+.selected-character .remove-char:hover {
+    color: #f87171;
+}
+
+.character-select-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.character-select-modal.hidden {
+    display: none;
+}
+
+.character-select-content {
+    background: #1a1a2e;
+    border-radius: 12px;
+    padding: 20px;
+    max-width: 400px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+.character-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    margin-bottom: 8px;
     background: #2a2a3e;
-    color: #fff;
-    font-size: 1rem;
+    border: 1px solid #3b3b4f;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.character-option:hover {
+    border-color: #6366f1;
+    background: #3b3b4f;
+}
+
+.character-option.selected {
+    border-color: #6366f1;
+    background: rgba(99, 102, 241, 0.2);
+}
+
+.character-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.character-name {
+    font-weight: bold;
+}
+
+.character-attrs {
+    font-size: 0.8rem;
+    color: #9ca3af;
+}
+
+.modal-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
 }
 
 .speech-settings {
@@ -332,11 +437,12 @@ h3 {
 
 #node-title {
     color: #6366f1;
-    margin-bottom: 20px;
+    margin-bottom: 15px;
+    font-size: 1.3rem;
 }
 
 #media-container {
-    margin-bottom: 20px;
+    margin-bottom: 15px;
 }
 
 #media-container img {
@@ -345,8 +451,8 @@ h3 {
 }
 
 #narrative-text {
-    line-height: 1.8;
-    font-size: 1.1rem;
+    line-height: 1.7;
+    font-size: 1rem;
 }
 
 .players-bar {
@@ -538,6 +644,88 @@ h3 {
     padding: 30px;
     border-radius: 12px;
     margin: 20px 0;
+}
+
+.ending-narrative {
+    font-size: 1.1rem;
+    line-height: 1.8;
+    margin: 20px 0;
+    color: #e0e0e0;
+}
+
+.ending-summary {
+    border-top: 1px solid #444;
+    padding-top: 20px;
+    margin-top: 20px;
+    color: #888;
+}
+
+#result-screen {
+    padding: 30px 20px;
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+#result-screen h2 {
+    text-align: center;
+    color: #6366f1;
+    margin-bottom: 20px;
+}
+
+#result-screen-content {
+    background: #2a2a3e;
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 20px;
+}
+
+#result-screen-narrative {
+    line-height: 1.8;
+    font-size: 1rem;
+    margin-bottom: 20px;
+    color: #e0e0e0;
+}
+
+#result-screen-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.result-item {
+    background: #3b3b4f;
+    border-radius: 8px;
+    padding: 15px;
+}
+
+.result-item-player {
+    font-weight: bold;
+    color: #fbbf24;
+    margin-bottom: 8px;
+}
+
+.result-item-choice {
+    color: #a0a0a0;
+    margin-bottom: 5px;
+}
+
+.result-item-text {
+    color: #e0e0e0;
+    margin-bottom: 8px;
+}
+
+.result-item-effect {
+    font-size: 0.9rem;
+    color: #10b981;
+}
+
+#to-next-round-btn {
+    display: block;
+    width: 100%;
+    max-width: 300px;
+    margin: 0 auto;
+    padding: 15px;
+    font-size: 1.1rem;
 }
 
 @media (max-width: 768px) {

@@ -10,6 +10,7 @@
     <div id="app">
         <!-- 主菜单 -->
         <div id="main-menu" class="screen active">
+            <button id="editor-btn" class="btn secondary">开发者后台</button>
             <h1>桌游游戏引擎</h1>
             <div class="game-list">
                 <h2>选择游戏</h2>
@@ -24,23 +25,17 @@
                     <button id="delete-save-btn" class="btn danger" disabled>删除</button>
                 </div>
             </div>
-            <button id="editor-btn" class="btn secondary">开发者后台</button>
         </div>
 
         <!-- 玩家设置 -->
         <div id="player-setup" class="screen">
             <h2>新游戏 - <span id="game-name"></span></h2>
-            <div class="player-count">
-                <label>玩家人数: <span id="player-count-value">2</span></label>
-                <input type="range" id="player-count" min="2" max="8" value="2">
-            </div>
-            <div class="player-names">
-                <div class="player-input">
-                    <label>玩家1:</label>
-                    <input type="text" id="player-1-name" value="玩家1">
+            <div id="character-select-area">
+                <div class="character-select-header">
+                    <span>选择角色（可多选，最多<span id="max-characters-label">8</span>人）</span>
+                    <button id="add-character-btn" class="btn small">+ 添加角色</button>
                 </div>
-                <div id="additional-players"></div>
-                <button id="add-player-btn" class="btn small">+ 添加玩家</button>
+                <div id="selected-characters" class="selected-characters"></div>
             </div>
             <div class="speech-settings">
                 <label>
@@ -51,6 +46,17 @@
             <div class="button-group">
                 <button id="start-game-btn" class="btn primary">开始游戏</button>
                 <button id="back-to-menu-btn" class="btn">返回</button>
+            </div>
+        </div>
+
+        <!-- 角色选择模态框 -->
+        <div id="character-select-modal" class="character-select-modal hidden">
+            <div class="character-select-content">
+                <h3>选择角色</h3>
+                <div id="character-options"></div>
+                <div class="modal-buttons">
+                    <button id="confirm-character-btn" class="btn primary">确定</button>
+                </div>
             </div>
         </div>
 
@@ -157,6 +163,16 @@
             <h2>游戏结束</h2>
             <div id="ending-content"></div>
             <button id="ending-menu-btn" class="btn primary">返回主菜单</button>
+        </div>
+
+        <!-- 结果过渡页面 -->
+        <div id="result-screen" class="screen">
+            <div id="result-screen-content">
+                <h2 id="result-round-title">第 X 轮结果</h2>
+                <div id="result-screen-narrative"></div>
+                <div id="result-screen-choices"></div>
+            </div>
+            <button id="to-next-round-btn" class="btn primary">进入下一轮</button>
         </div>
     </div>
 

@@ -9,78 +9,91 @@ export class SpeechEngine {
             voice: ''
         };
         this.voicesLoaded = false;
-        this.pendingVoice = null;
+        this.voicesLoadPromise = null;
+        this.loadVoices();
+    }
 
+    loadVoices() {
         if (this.synth) {
-            this.synth.onvoiceschanged = () => {
+            if (this.synth.getVoices().length > 0) {
                 this.voicesLoaded = true;
-                if (this.pendingVoice && this.utterance) {
-                    this.applyVoice(this.utterance, this.pendingVoice);
-                    this.pendingVoice = null;
-                }
-            };
+                return Promise.resolve();
+            }
+
+            this.voicesLoadPromise = new Promise((resolve) => {
+                const handler = () => {
+                    this.voicesLoaded = true;
+                    this.synth.onvoiceschanged = null;
+                    resolve();
+                };
+                this.synth.onvoiceschanged = handler;
+            });
+
+            return this.voicesLoadPromise;
         }
+        return Promise.resolve();
     }
 
     setConfig(config) {
         this.config = { ...this.config, ...config };
     }
 
-    applyVoice(utterance, voiceName) {
-        if (!voiceName) return;
-
+    getVoice(voiceName) {
+        if (!voiceName) return null;
         const voices = this.synth.getVoices();
-        const selectedVoice = voices.find(v => v.name === voiceName);
-        if (selectedVoice) {
-            utterance.voice = selectedVoice;
-        }
+        return voices.find(v => v.name === voiceName) || null;
     }
 
-    speak(text) {
+    async speak(text) {
         this.stop();
 
-        if (!this.synth) return;
+        if (!this.synth || !text) return;
 
-        this.utterance = new SpeechSynthesisUtterance(text);
-        this.utterance.rate = this.config.rate;
-        this.utterance.pitch = this.config.pitch;
-        this.utterance.volume = this.config.volume;
+        if (!this.voicesLoaded && this.voicesLoadPromise) {
+            await this.voicesLoadPromise;
+        }
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = this.config.rate;
+        utterance.pitch = this.config.pitch;
+        utterance.volume = this.config.volume;
 
         if (this.config.voice) {
-            if (this.voicesLoaded || this.synth.getVoices().length > 0) {
-                this.applyVoice(this.utterance, this.config.voice);
-            } else {
-                this.pendingVoice = this.config.voice;
+            const voice = this.getVoice(this.config.voice);
+            if (voice) {
+                utterance.voice = voice;
             }
-        } else {
+        }
+
+        if (!utterance.voice) {
             const voices = this.synth.getVoices();
             const zhVoice = voices.find(v => v.lang.includes('zh'));
             if (zhVoice) {
-                this.utterance.voice = zhVoice;
+                utterance.voice = zhVoice;
             }
         }
 
-        this.synth.speak(this.utterance);
+        this.synth.speak(utterance);
     }
-    
+
     stop() {
         if (this.synth) {
             this.synth.cancel();
         }
     }
-    
+
     pause() {
         if (this.synth) {
             this.synth.pause();
         }
     }
-    
+
     resume() {
         if (this.synth) {
             this.synth.resume();
         }
     }
-    
+
     setRate(rate) {
         this.config.rate = rate;
     }

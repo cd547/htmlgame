@@ -12,7 +12,8 @@
         <header class="editor-header">
             <h1>游戏编辑器</h1>
             <div class="editor-tabs">
-                <button class="tab-btn active" data-panel="node-editor">节点编辑</button>
+                <button class="tab-btn active" data-panel="game-info">游戏信息</button>
+                <button class="tab-btn" data-panel="node-editor">节点编辑</button>
                 <button class="tab-btn" data-panel="items">物品管理</button>
                 <button class="tab-btn" data-panel="assets">素材管理</button>
                 <button class="tab-btn" data-panel="storyViz">剧情可视化</button>
@@ -27,12 +28,12 @@
 
         <div class="editor-layout">
             <!-- 左侧：游戏列表和节点树 -->
-            <aside class="sidebar">
-                <div class="sidebar-section">
+            <aside id="editor-sidebar" class="sidebar">
+                <div id="sidebar-game-list" class="sidebar-section">
                     <h3>游戏列表</h3>
                     <div id="game-list" class="list-container"></div>
                 </div>
-                <div class="sidebar-section">
+                <div id="sidebar-node-tree" class="sidebar-section hidden">
                     <h3>剧情节点</h3>
                     <div id="node-tree" class="tree-container"></div>
                     <button id="add-node-btn" class="btn small">+ 添加节点</button>
@@ -115,6 +116,11 @@
                                 </div>
                             </div>
                         </div>
+                    </div>
+                    <div class="form-group">
+                        <label>游戏角色</label>
+                        <div id="character-list" class="character-list"></div>
+                        <button id="add-character-btn" class="btn small">+ 添加角色</button>
                     </div>
                 </div>
 

@@ -67,7 +67,12 @@ export class GameEngine {
     setPlayers(playerList) {
         this.players.clear();
         for (const player of playerList) {
-            this.players.addPlayer(player.name);
+            const id = this.players.addPlayer(player.name);
+            if (player.attributes) {
+                for (const [attrName, value] of Object.entries(player.attributes)) {
+                    this.players.setAttribute(id, attrName, value);
+                }
+            }
         }
     }
     
@@ -141,7 +146,29 @@ export class GameEngine {
         if (randomResults.length > 0) {
             const idx = Math.floor(this.random.random() * randomResults.length);
             const selected = randomResults[idx];
-            if (selected.attr && (selected.minValue !== undefined || selected.maxValue !== undefined)) {
+            
+            // 处理多属性效果
+            if (selected.effects && selected.effects.length > 0) {
+                const calculatedEffects = selected.effects.map(effect => {
+                    if (effect.attr && (effect.minValue !== undefined || effect.maxValue !== undefined)) {
+                        const min = effect.minValue || 0;
+                        const max = effect.maxValue !== undefined ? effect.maxValue : min;
+                        let value;
+                        if (min === max) {
+                            value = min;
+                        } else {
+                            value = Math.floor(this.random.random() * (max - min + 1)) + min;
+                        }
+                        if (effect.direction === 'negative') {
+                            value = -value;
+                        }
+                        return { ...effect, calculatedValue: value };
+                    }
+                    return effect;
+                });
+                randomResult = { ...selected, effects: calculatedEffects };
+            } else if (selected.attr && (selected.minValue !== undefined || selected.maxValue !== undefined)) {
+                // 兼容旧格式（单属性）
                 const min = selected.minValue || 0;
                 const max = selected.maxValue !== undefined ? selected.maxValue : min;
                 let value;
@@ -175,7 +202,7 @@ export class GameEngine {
         } else {
             this.roundChoices.push(choiceData);
         }
-        
+
         this.logger.info('玩家选择', { player: currentPlayer?.name || '玩家', choice: choiceText });
         
         let result = null;
@@ -217,9 +244,15 @@ export class GameEngine {
     applyEffects(playerId, effects) {
         for (const effect of effects) {
             if (effect.type === 'attribute') {
+                // 旧格式
                 const value = this.random.parseValue(effect.value);
                 this.players.updateAttribute(playerId, effect.target, value);
                 this.logger.change('属性变化', { player: this.players.getPlayer(playerId).name, attribute: effect.target, value });
+            } else if (effect.attr) {
+                // 新格式（多属性效果）
+                const value = effect.calculatedValue || (effect.direction === 'negative' ? -effect.minValue : effect.minValue);
+                this.players.updateAttribute(playerId, effect.attr, value);
+                this.logger.change('属性变化', { player: this.players.getPlayer(playerId).name, attribute: effect.attr, value });
             } else if (effect.type === 'inventory') {
                 if (effect.action === 'add') {
                     const quantity = this.random.parseValue(effect.quantity || 1);
@@ -293,7 +326,8 @@ export class GameEngine {
             players: this.players.toJSON(),
             gameState: this.gameState,
             randomSeed: this.random.seed,
-            history: this.events.getHistory()
+            history: this.events.getHistory(),
+            roundChoices: this.roundChoices
         };
     }
     
@@ -335,7 +369,7 @@ export class GameEngine {
     
     calculateRoundResults() {
         const results = [];
-        
+
         for (const choiceData of this.roundChoices) {
             const playerId = choiceData.playerId;
             const player = this.players.getPlayer(playerId);
@@ -373,7 +407,12 @@ export class GameEngine {
         this.gameState = data.gameState;
         this.random.setSeed(data.randomSeed);
         this.players.loadFromJSON(data.players);
-        
+        this.roundChoices = data.roundChoices || [];
+        this.choicesThisRound = new Set(this.roundChoices.map(c => c.playerId));
+        if (data.history) {
+            this.events.loadHistory(data.history);
+        }
+
         this.state = 'playing';
     }
     

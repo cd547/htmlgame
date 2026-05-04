@@ -1,6 +1,5 @@
 export class GameUI {
     constructor() {
-        this.currentGame = null;
         this.selectedSave = null;
         this.players = [];
         this.speechEnabled = true;
@@ -10,6 +9,7 @@ export class GameUI {
         this.selectedPlayerIndex = null;
         this.bgmAudio = null;
         this.lastBgm = null;
+        this.lastNarrative = null;
 
         this.init();
     }
@@ -26,7 +26,8 @@ init() {
             mainMenu: document.getElementById('main-menu'),
             playerSetup: document.getElementById('player-setup'),
             gameScreen: document.getElementById('game-screen'),
-            endingScreen: document.getElementById('ending-screen')
+            endingScreen: document.getElementById('ending-screen'),
+            resultScreen: document.getElementById('result-screen')
         };
 
         this.containers = {
@@ -57,8 +58,8 @@ init() {
         document.getElementById('start-game-btn').addEventListener('click', () => this.startGame());
         document.getElementById('back-to-menu-btn').addEventListener('click', () => this.showScreen('mainMenu'));
 
-        document.getElementById('player-count').addEventListener('input', (e) => this.updatePlayerCount(e.target.value));
-        document.getElementById('add-player-btn').addEventListener('click', () => this.addPlayer());
+        document.getElementById('add-character-btn').addEventListener('click', () => this.showCharacterSelectModal());
+        document.getElementById('confirm-character-btn').addEventListener('click', () => this.hideCharacterSelectModal());
 
         document.getElementById('exit-game-btn').addEventListener('click', () => this.exitGame());
         document.getElementById('end-round-btn').addEventListener('click', () => this.endRound());
@@ -78,6 +79,7 @@ init() {
         document.getElementById('export-logs-btn').addEventListener('click', () => this.exportLogs());
         document.getElementById('error-back-btn').addEventListener('click', () => this.returnToMenu());
         document.getElementById('ending-menu-btn').addEventListener('click', () => this.returnToMenu());
+        document.getElementById('to-next-round-btn').addEventListener('click', () => this.proceedToNextRound());
     }
 
     showScreen(screenName) {
@@ -192,57 +194,122 @@ selectGame(gameId) {
             return;
         }
 
-        const game = { id: this.selectedGameId, name: 'Demo Game' };
-        document.getElementById('game-name').textContent = game.name;
-        this.updatePlayerCount(2);
+        this.selectedCharacters = [];
+        document.getElementById('game-name').textContent = '游戏';
         this.showScreen('playerSetup');
+        this.updateSelectedCharactersDisplay();
+        this.loadGameForSetup();
     }
 
-    updatePlayerCount(count) {
-        document.getElementById('player-count-value').textContent = count;
-        const container = document.getElementById('additional-players');
-        const currentCount = container.querySelectorAll('.player-input').length + 1;
+    async loadGameForSetup() {
+        try {
+            const response = await fetch(`/api/games/${this.selectedGameId}/script`);
+            if (!response.ok) throw new Error('加载游戏失败');
+            const script = await response.json();
 
-        if (parseInt(count) > currentCount) {
-            this.addPlayerField(currentCount + 1);
-        } else if (parseInt(count) < currentCount) {
-            const inputs = container.querySelectorAll('.player-input');
-            if (inputs.length > 0) {
-                inputs[inputs.length - 1].remove();
-            }
+            const characters = script.characters || [];
+            this.availableCharacters = characters;
+
+            const maxLabel = document.getElementById('max-characters-label');
+            maxLabel.textContent = characters.length > 0 ? characters.length : 8;
+
+            this.updateSelectedCharactersDisplay();
+
+        } catch (error) {
+            console.error('加载游戏数据失败:', error);
+            this.availableCharacters = [];
         }
     }
 
-    addPlayerField(num) {
-        const container = document.getElementById('additional-players');
-        const div = document.createElement('div');
-        div.className = 'player-input';
-        div.innerHTML = `
-            <label>玩家${num}:</label>
-            <input type="text" id="player-${num}-name" value="玩家${num}">
-        `;
-        container.appendChild(div);
+    showCharacterSelectModal() {
+        const modal = document.getElementById('character-select-modal');
+        const optionsContainer = document.getElementById('character-options');
+
+        if (!this.availableCharacters || this.availableCharacters.length === 0) {
+            optionsContainer.innerHTML = '<p>暂无角色可用</p>';
+        } else {
+            optionsContainer.innerHTML = this.availableCharacters.map(char => {
+                const isSelected = this.selectedCharacters.some(c => c.id === char.id);
+                const attrTexts = Object.entries(char.attrValues || {})
+                    .map(([attrId, value]) => `${attrId}: ${value}`)
+                    .join(', ');
+
+                return `
+                    <div class="character-option ${isSelected ? 'selected' : ''}" data-char-id="${char.id}">
+                        <div class="character-info">
+                            <span class="character-name">${char.name}</span>
+                            <span class="character-attrs">${attrTexts}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            optionsContainer.querySelectorAll('.character-option').forEach(option => {
+                option.addEventListener('click', () => {
+                    const charId = option.dataset.charId;
+                    const char = this.availableCharacters.find(c => c.id === charId);
+                    if (!char) return;
+
+                    if (option.classList.contains('selected')) {
+                        this.selectedCharacters = this.selectedCharacters.filter(c => c.id !== charId);
+                        option.classList.remove('selected');
+                    } else {
+                        const maxChars = this.availableCharacters.length || 8;
+                        if (this.selectedCharacters.length < maxChars) {
+                            this.selectedCharacters.push(char);
+                            option.classList.add('selected');
+                        } else {
+                            alert(`最多只能选择 ${maxChars} 个角色`);
+                        }
+                    }
+                });
+            });
+        }
+
+        modal.classList.remove('hidden');
     }
 
-    addPlayer() {
-        const count = document.getElementById('player-count');
-        if (parseInt(count.value) < 8) {
-            count.value = parseInt(count.value) + 1;
-            this.updatePlayerCount(count.value);
+    hideCharacterSelectModal() {
+        document.getElementById('character-select-modal').classList.add('hidden');
+        this.updateSelectedCharactersDisplay();
+    }
+
+    updateSelectedCharactersDisplay() {
+        const container = document.getElementById('selected-characters');
+
+        if (this.selectedCharacters.length === 0) {
+            container.innerHTML = '<span style="color: #9ca3af;">尚未选择角色，点击"添加角色"选择</span>';
+            return;
         }
+
+        container.innerHTML = this.selectedCharacters.map(char => `
+            <div class="selected-character" data-char-id="${char.id}">
+                <span>${char.name}</span>
+                <span class="remove-char" data-char-id="${char.id}">×</span>
+            </div>
+        `).join('');
+
+        container.querySelectorAll('.remove-char').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const charId = btn.dataset.charId;
+                this.selectedCharacters = this.selectedCharacters.filter(c => c.id !== charId);
+                this.updateSelectedCharactersDisplay();
+            });
+        });
     }
 
     async startGame() {
-        const playerCount = parseInt(document.getElementById('player-count').value);
-        this.players = [];
-
-        for (let i = 1; i <= playerCount; i++) {
-            const nameInput = document.getElementById(`player-${i}-name`);
-            this.players.push({
-                id: i,
-                name: nameInput ? nameInput.value : `玩家${i}`
-            });
+        if (this.selectedCharacters.length === 0) {
+            alert('请至少选择一个角色');
+            return;
         }
+
+        this.players = this.selectedCharacters.map((char, index) => ({
+            id: index + 1,
+            name: char.name,
+            attributes: { ...char.attrValues }
+        }));
 
         this.speechEnabled = document.getElementById('speech-enabled').checked;
 
@@ -269,6 +336,7 @@ selectGame(gameId) {
     async initGameEngine(script) {
         const { GameEngine } = await import('../engine/GameEngine.js');
         this.gameEngine = new GameEngine();
+        this.lastNarrative = null;
 
         this.gameEngine.setScript(script);
         this.gameEngine.setPlayers(this.players);
@@ -286,6 +354,11 @@ selectGame(gameId) {
         const narrativeEl = document.getElementById('narrative-text');
         narrativeEl.textContent = state.narrative || '';
 
+        if (state.narrative && this.gameEngine?.speechEnabled && this.lastNarrative !== state.narrative) {
+            this.lastNarrative = state.narrative;
+            this.gameEngine.speech?.speak(state.narrative);
+        }
+
         const mediaContainer = document.getElementById('media-container');
         mediaContainer.innerHTML = '';
         if (state.image) {
@@ -296,18 +369,27 @@ selectGame(gameId) {
         }
 
         // 播放背景音乐
-        if (state.bgm && state.bgm !== this.lastBgm) {
-            this.lastBgm = state.bgm;
-            if (this.bgmAudio) {
-                this.bgmAudio.pause();
+        if (state.bgm) {
+            if (state.bgm !== this.lastBgm) {
+                this.lastBgm = state.bgm;
+                if (this.bgmAudio) {
+                    this.bgmAudio.pause();
+                }
+                this.bgmAudio = new Audio(state.bgm);
+                this.bgmAudio.loop = state.bgmLoop || false;
+                this.bgmAudio.volume = (state.bgmVolume || 80) / 100;
+                this.bgmAudio.play().catch(err => console.log('BGM play failed:', err));
+            } else if (this.bgmAudio) {
+                this.bgmAudio.volume = (state.bgmVolume || 80) / 100;
+                this.bgmAudio.loop = state.bgmLoop || false;
+                if (this.bgmAudio.paused) {
+                    this.bgmAudio.play().catch(err => console.log('BGM play failed:', err));
+                }
             }
-            this.bgmAudio = new Audio(state.bgm);
-            this.bgmAudio.loop = state.bgmLoop || false;
-            this.bgmAudio.volume = (state.bgmVolume || 80) / 100;
-            this.bgmAudio.play().catch(err => console.log('BGM play failed:', err));
-        } else if (state.bgm && this.bgmAudio && !this.bgmAudio.paused) {
-            this.bgmAudio.volume = (state.bgmVolume || 80) / 100;
-            this.bgmAudio.loop = state.bgmLoop || false;
+        } else if (this.bgmAudio) {
+            this.bgmAudio.pause();
+            this.bgmAudio = null;
+            this.lastBgm = null;
         }
 
         // 显示本轮玩家选择
@@ -591,8 +673,10 @@ makeChoice(choiceId) {
         const endingContent = document.getElementById('ending-content');
         endingContent.innerHTML = `
             <h3>${result.title || '游戏结束'}</h3>
-            <p>${result.message || ''}</p>
-            ${result.winner ? `<p><strong>获胜者: ${result.winner}</strong></p>` : ''}
+            <div class="ending-narrative">${result.message || ''}</div>
+            <div class="ending-summary">
+                <p>本局游戏共进行了 <strong>${this.gameEngine?.roundNumber || 0}</strong> 回合</p>
+            </div>
         `;
         this.showScreen('endingScreen');
     }
@@ -663,49 +747,81 @@ makeChoice(choiceId) {
     
     endRound() {
         if (!this.gameEngine) return;
-        
-        // 计算并显示本轮结果
+
         const results = this.gameEngine.calculateRoundResults();
-        
+
         if (results.length > 0) {
-            const resultHtml = results.map(r => `
-                <div class="result-player">
-                    <div class="result-player-name">${r.playerName}</div>
-                    <div class="result-choice">选择: ${r.choiceText}</div>
-                    ${r.resultText ? `<div class="result-text">${r.resultText}</div>` : ''}
-                    ${r.randomOutcome ? `<div class="result-random">结果: ${r.randomOutcome}</div>` : ''}
-                    ${r.effects.length > 0 ? `<div class="result-effects">${r.effects.join('<br>')}</div>` : ''}
-                </div>
-            `).join('');
-            
-            document.getElementById('result-content').innerHTML = resultHtml;
-            this.showModal('result');
+            this.showResultScreen(results);
         } else {
             this.proceedToNextNode();
         }
     }
-    
+
+    showResultScreen(results) {
+        const roundNumber = this.gameEngine.roundNumber;
+        document.getElementById('result-round-title').textContent = `第 ${roundNumber} 轮结果`;
+
+        let narrativeText = results.map(r => {
+            let text = `${r.playerName}选择了"${r.choiceText}"。`;
+            if (r.randomOutcome) {
+                text += r.randomOutcome;
+            }
+            if (r.effects && r.effects.length > 0) {
+                text += ' ' + r.effects.join('；');
+            }
+            return text;
+        }).join(' ');
+
+        document.getElementById('result-screen-narrative').innerHTML = `<p>${narrativeText}</p>`;
+
+        const choicesHtml = results.map(r => `
+            <div class="result-item">
+                <div class="result-item-player">${r.playerName}</div>
+                <div class="result-item-choice">选择: ${r.choiceText}</div>
+                ${r.randomOutcome ? `<div class="result-item-text">${r.randomOutcome}</div>` : ''}
+                ${r.effects.length > 0 ? `<div class="result-item-effect">${r.effects.join('；')}</div>` : ''}
+            </div>
+        `).join('');
+
+        document.getElementById('result-screen-choices').innerHTML = choicesHtml;
+
+        this.showScreen('resultScreen');
+
+        if (this.gameEngine?.speechEnabled) {
+            this.gameEngine.speech?.speak(narrativeText);
+        }
+    }
+
+    proceedToNextRound() {
+        this.showScreen('gameScreen');
+        this.proceedToNextNode();
+    }
+
     proceedToNextNode() {
         const currentNode = this.gameEngine.getCurrentStoryNode();
         const nextNodeId = currentNode?.nextNode;
-        
+
         if (nextNodeId) {
             this.gameEngine.roundChoices = [];
             this.gameEngine.choicesThisRound.clear();
             this.gameEngine.events.goToNode(nextNodeId);
             this.gameEngine.nextPlayer();
             this.updateGameUI(this.gameEngine.getState());
-            
-            // 保存游戏状态到后端
             this.saveGameState();
         } else {
-            alert('没有下一个节点');
+            const endingResult = {
+                title: currentNode?.title || '游戏结束',
+                message: currentNode?.narrative || '恭喜你完成了这个故事',
+                nodeTitle: currentNode?.title,
+                isEnding: true
+            };
+            this.showEnding(endingResult);
         }
     }
     
     async saveGameState() {
         if (!this.gameEngine || !this.selectedGameId) return;
-        
+
         try {
             const state = this.gameEngine.toJSON();
             const saveData = {
@@ -716,15 +832,17 @@ makeChoice(choiceId) {
                 currentNode: state.currentNode,
                 players: state.players,
                 gameState: state.gameState,
-                randomSeed: state.randomSeed
+                randomSeed: state.randomSeed,
+                roundChoices: state.roundChoices,
+                history: state.history
             };
-            
+
             await fetch('/api/saves', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(saveData)
             });
-            
+
             console.log('游戏状态已保存');
         } catch (error) {
             console.error('保存游戏状态失败:', error);
@@ -735,6 +853,11 @@ makeChoice(choiceId) {
         if (confirm('确定要退出游戏吗？')) {
             if (this.gameEngine && this.gameEngine.speech) {
                 this.gameEngine.speech.stop();
+            }
+            if (this.bgmAudio) {
+                this.bgmAudio.pause();
+                this.bgmAudio = null;
+                this.lastBgm = null;
             }
             this.returnToMenu();
         }
