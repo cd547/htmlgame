@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>游戏编辑器 - 桌游游戏引擎</title>
+    <link rel="stylesheet" href="src/styles/editor.css">
+</head>
+<body>
+    <div id="app">
+        <!-- 顶部导航 -->
+        <header class="editor-header">
+            <h1>游戏编辑器</h1>
+            <div class="editor-tabs">
+                <button class="tab-btn active" data-panel="node-editor">节点编辑</button>
+                <button class="tab-btn" data-panel="items">物品管理</button>
+                <button class="tab-btn" data-panel="assets">素材管理</button>
+                <button class="tab-btn" data-panel="storyViz">剧情可视化</button>
+            </div>
+            <div class="header-actions">
+                <button id="new-game-btn" class="btn primary">新建游戏</button>
+                <button id="save-btn" class="btn">保存</button>
+                <button id="test-btn" class="btn">测试游戏</button>
+                <button id="back-btn" class="btn secondary">返回游戏</button>
+            </div>
+        </header>
+
+        <div class="editor-layout">
+            <!-- 左侧：游戏列表和节点树 -->
+            <aside class="sidebar">
+                <div class="sidebar-section">
+                    <h3>游戏列表</h3>
+                    <div id="game-list" class="list-container"></div>
+                </div>
+                <div class="sidebar-section">
+                    <h3>剧情节点</h3>
+                    <div id="node-tree" class="tree-container"></div>
+                    <button id="add-node-btn" class="btn small">+ 添加节点</button>
+                </div>
+            </aside>
+
+            <!-- 中间：编辑器主区域 -->
+            <main class="editor-main">
+                <!-- 游戏信息编辑 -->
+                <div id="game-meta-panel" class="editor-panel">
+                    <h2>游戏信息</h2>
+                    <div class="button-row">
+                        <button id="export-game-btn" class="btn small">导出JSON</button>
+                        <label class="import-btn">
+                            导入JSON
+                            <input type="file" id="import-game-input" accept=".json" style="display:none">
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label>游戏名称</label>
+                        <input type="text" id="game-name" placeholder="输入游戏名称">
+                    </div>
+                    <div class="form-group">
+                        <label>封面图片</label>
+                        <div class="file-input-group">
+                            <input type="file" id="cover-image-file" accept="image/*" class="file-input-hidden" style="display:none">
+                            <button type="button" class="btn small" onclick="document.getElementById('cover-image-file').click()">选择图片</button>
+                            <input type="text" id="cover-image" placeholder="封面图片文件名" readonly>
+                        </div>
+                        <div id="cover-image-preview" class="cover-preview"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>版本号</label>
+                        <input type="text" id="game-version" value="1.0.0">
+                    </div>
+                    <div class="form-group">
+                        <label>游戏简介</label>
+                        <textarea id="game-description" placeholder="输入游戏简介"></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>最少玩家</label>
+                            <input type="number" id="min-players" value="2" min="1" max="8">
+                        </div>
+                        <div class="form-group">
+                            <label>最多玩家</label>
+                            <input type="number" id="max-players" value="8" min="1" max="8">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="speech-enabled" checked> 启用语音朗读</label>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>语速</label>
+                            <input type="range" id="speech-rate" min="0.5" max="2" step="0.1" value="1">
+                            <span id="speech-rate-value">1x</span>
+                        </div>
+                        <div class="form-group">
+                            <label>朗读声音</label>
+                            <select id="voice-select">
+                                <option value="">默认声音</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>背景音乐</label>
+                        <div class="bgm-upload-wrapper">
+                            <input type="file" id="bgm-input" accept="audio/*">
+                            <div id="bgm-preview" class="audio-preview"></div>
+                            <input type="hidden" id="bgm-asset-id">
+                            <div class="bgm-settings">
+                                <label>
+                                    <input type="checkbox" id="bgm-loop"> 循环播放
+                                </label>
+                                <div class="bgm-volume-control">
+                                    <label>音量</label>
+                                    <input type="range" id="bgm-volume" min="0" max="100" value="80">
+                                    <span id="bgm-volume-value">80%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 节点编辑器 -->
+                <div id="node-editor-panel" class="editor-panel hidden">
+                    <h2>节点编辑器</h2>
+                    <div class="form-group">
+                        <label>节点ID</label>
+                        <input type="text" id="node-id" readonly>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label><input type="checkbox" id="node-is-start"> 起始节点</label>
+                        </div>
+                        <div class="form-group">
+                            <label><input type="checkbox" id="node-is-ending"> 结束节点</label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>节点标题</label>
+                        <input type="text" id="node-title" placeholder="输入节点标题">
+                    </div>
+                    <div class="form-group">
+                        <label>剧情文字</label>
+                        <textarea id="node-narrative" rows="4" placeholder="输入剧情描述"></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>背景图片</label>
+                            <div class="asset-upload-group">
+                                <input type="file" id="node-background-file" accept="image/*" class="file-input-hidden">
+                                <button type="button" class="btn small" onclick="document.getElementById('node-background-file').click()">上传图片</button>
+                                <input type="hidden" id="node-background-asset-id">
+                                <input type="text" id="node-background" placeholder="或输入文件名">
+                            </div>
+                            <div id="node-background-preview" class="asset-preview"></div>
+                        </div>
+                        <div class="form-group">
+                            <label>背景视频</label>
+                            <div class="asset-upload-group">
+                                <input type="file" id="node-video-file" accept="video/*" class="file-input-hidden">
+                                <button type="button" class="btn small" onclick="document.getElementById('node-video-file').click()">上传视频</button>
+                                <input type="hidden" id="node-video-asset-id">
+                                <input type="text" id="node-video" placeholder="或输入文件名">
+                            </div>
+                            <div id="node-video-preview" class="asset-preview"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>背景音乐</label>
+                        <div class="asset-upload-group">
+                            <input type="file" id="node-bgm-file" accept="audio/*" class="file-input-hidden">
+                            <button type="button" class="btn small" onclick="document.getElementById('node-bgm-file').click()">上传音频</button>
+                            <input type="hidden" id="node-bgm-asset-id">
+                            <input type="text" id="node-bgm" placeholder="或输入文件名">
+                        </div>
+                        <div id="node-bgm-preview" class="asset-preview"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>下一节点 <span class="required">*</span></label>
+                        <select id="node-next-node">
+                            <option value="">选择跳转目标...</option>
+                        </select>
+                    </div>
+
+                    <!-- 选项编辑器 -->
+                    <div class="choices-editor">
+                        <h3>选项配置</h3>
+                        <div id="choices-list"></div>
+                        <button id="add-choice-btn" class="btn small">+ 添加选项</button>
+                    </div>
+                </div>
+
+                <!-- 物品管理 -->
+                <div id="items-panel" class="editor-panel hidden">
+                    <h2>物品管理</h2>
+                    <div id="items-list"></div>
+                    <button id="add-item-btn" class="btn primary">+ 添加物品</button>
+                </div>
+
+                <!-- 素材管理 -->
+                <div id="assets-panel" class="editor-panel hidden">
+                    <h2>素材管理</h2>
+                    <div class="upload-area" id="upload-area">
+                        <input type="file" id="file-input" accept="image/*,audio/*,video/*" multiple>
+                        <p>拖拽文件到此处或点击选择</p>
+                    </div>
+                    <div id="assets-carousel" class="assets-carousel"></div>
+                    <div id="assets-list" class="assets-grid"></div>
+                </div>
+
+                <!-- 剧情可视化 -->
+                <div id="story-viz-panel" class="editor-panel hidden">
+                    <h2>剧情可视化</h2>
+                    <div id="story-canvas" class="story-canvas"></div>
+                </div>
+            </main>
+
+            <!-- 右侧：属性和物品配置 -->
+            <aside class="properties-panel">
+                <!-- 属性配置 -->
+                <div class="panel-section">
+                    <h3>玩家属性</h3>
+                    <div id="attributes-list"></div>
+                    <button id="add-attr-btn" class="btn small">+ 添加属性</button>
+                </div>
+            </aside>
+        </div>
+
+        <!-- 测试游戏弹窗 -->
+        <div id="test-modal" class="modal">
+            <div class="modal-content large">
+                <h3>游戏测试</h3>
+                <div id="test-game-container"></div>
+                <button id="close-test-btn" class="btn">关闭测试</button>
+            </div>
+        </div>
+
+        <!-- 物品编辑弹窗 -->
+        <div id="item-modal" class="modal">
+            <div class="modal-content">
+                <h3>物品编辑</h3>
+                <div class="form-group">
+                    <label>物品ID</label>
+                    <input type="text" id="item-id">
+                </div>
+                <div class="form-group">
+                    <label>物品名称</label>
+                    <input type="text" id="item-name">
+                </div>
+                <div class="form-group">
+                    <label>物品描述</label>
+                    <textarea id="item-desc"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>可堆叠</label>
+                        <input type="checkbox" id="item-stackable" checked>
+                    </div>
+                    <div class="form-group">
+                        <label>最大堆叠</label>
+                        <input type="number" id="item-max-stack" value="99">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>图标文件</label>
+                    <input type="text" id="item-icon">
+                </div>
+                <div class="form-group">
+                    <label>使用效果（JSON格式）</label>
+                    <textarea id="item-effects" rows="3" placeholder='例如: [{"type": "attribute", "target": "health", "value": 20}]'></textarea>
+                    <small style="color: var(--text-secondary); font-size: 0.75rem;">格式: type=attribute/inventory, target=属性ID, value=数值</small>
+                </div>
+                <div class="button-group">
+                    <button id="save-item-btn" class="btn primary">保存</button>
+                    <button id="cancel-item-btn" class="btn" onclick="document.getElementById('item-modal').classList.remove('active')">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="src/editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>桌游游戏引擎</title>
+    <link rel="stylesheet" href="src/styles/game.css">
+</head>
+<body>
+    <div id="app">
+        <!-- 主菜单 -->
+        <div id="main-menu" class="screen active">
+            <h1>桌游游戏引擎</h1>
+            <div class="game-list">
+                <h2>选择游戏</h2>
+                <div id="games-container" class="games-grid"></div>
+            </div>
+            <div class="save-list">
+                <h2>存档管理</h2>
+                <div id="saves-container"></div>
+                <div class="button-group">
+                    <button id="new-game-btn" class="btn primary">新游戏</button>
+                    <button id="continue-btn" class="btn" disabled>继续</button>
+                    <button id="delete-save-btn" class="btn danger" disabled>删除</button>
+                </div>
+            </div>
+            <button id="editor-btn" class="btn secondary">开发者后台</button>
+        </div>
+
+        <!-- 玩家设置 -->
+        <div id="player-setup" class="screen">
+            <h2>新游戏 - <span id="game-name"></span></h2>
+            <div class="player-count">
+                <label>玩家人数: <span id="player-count-value">2</span></label>
+                <input type="range" id="player-count" min="2" max="8" value="2">
+            </div>
+            <div class="player-names">
+                <div class="player-input">
+                    <label>玩家1:</label>
+                    <input type="text" id="player-1-name" value="玩家1">
+                </div>
+                <div id="additional-players"></div>
+                <button id="add-player-btn" class="btn small">+ 添加玩家</button>
+            </div>
+            <div class="speech-settings">
+                <label>
+                    <input type="checkbox" id="speech-enabled" checked>
+                    自动朗读剧情文字
+                </label>
+            </div>
+            <div class="button-group">
+                <button id="start-game-btn" class="btn primary">开始游戏</button>
+                <button id="back-to-menu-btn" class="btn">返回</button>
+            </div>
+        </div>
+
+        <!-- 游戏进行中 -->
+        <div id="game-screen" class="screen">
+            <header>
+                <h2 id="game-title">游戏名称</h2>
+                <span id="round-display">回合 1</span>
+                <div class="controls">
+                    <button id="exit-game-btn" class="icon-btn" title="退出游戏">🚪</button>
+                    <button id="speak-btn" class="icon-btn" title="朗读">🔊</button>
+                    <button id="pause-speech-btn" class="icon-btn" title="暂停">⏸</button>
+                    <button id="speech-rate-btn" class="icon-btn" title="语速">1x</button>
+                    <button id="player-status-btn" class="icon-btn" title="玩家状态">📊</button>
+                    <button id="save-game-btn" class="icon-btn" title="存档">💾</button>
+                    <button id="dev-mode-btn" class="icon-btn" title="开发者模式">🔧</button>
+                </div>
+            </header>
+
+            <div id="story-display" class="story-area">
+                <h3 id="node-title"></h3>
+                <div id="media-container"></div>
+                <p id="narrative-text"></p>
+            </div>
+
+            <div id="players-status" class="players-bar"></div>
+
+            <div id="round-choices" class="round-choices"></div>
+
+            <div id="choices-area" class="choices"></div>
+
+            <div id="current-player-display"></div>
+            
+            <button id="end-round-btn" class="btn primary end-round-btn">结束本轮</button>
+        </div>
+
+        <!-- 玩家状态面板 -->
+        <div id="player-status-panel" class="modal">
+            <div class="modal-content">
+                <h3>玩家状态</h3>
+                <div id="player-list"></div>
+                <button id="close-status-btn" class="btn">关闭</button>
+            </div>
+        </div>
+
+        <!-- 结果弹窗 -->
+        <div id="result-modal" class="modal">
+            <div class="modal-content">
+                <h3>本轮结果</h3>
+                <div id="result-content"></div>
+                <button id="next-round-btn" class="btn primary">确定</button>
+            </div>
+        </div>
+
+        <!-- 存档弹窗 -->
+        <div id="save-modal" class="modal">
+            <div class="modal-content">
+                <h3>保存存档</h3>
+                <input type="text" id="save-name" placeholder="存档名称">
+                <div class="button-group">
+                    <button id="confirm-save-btn" class="btn primary">保存</button>
+                    <button id="cancel-save-btn" class="btn">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 开发者面板 -->
+        <div id="dev-panel" class="dev-panel">
+            <div class="dev-header">
+                <h4>开发者调试面板</h4>
+                <button id="close-dev-btn">收起</button>
+            </div>
+            <div class="dev-content">
+                <div class="dev-section">
+                    <h5>剧情状态</h5>
+                    <div id="dev-story-status"></div>
+                </div>
+                <div class="dev-section">
+                    <h5>玩家状态</h5>
+                    <div id="dev-player-status"></div>
+                </div>
+                <div class="dev-section">
+                    <h5>游戏日志</h5>
+                    <div id="dev-logs"></div>
+                    <div class="button-group">
+                        <button id="clear-logs-btn" class="btn small">清空</button>
+                        <button id="export-logs-btn" class="btn small">导出</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 错误弹窗 -->
+        <div id="error-modal" class="modal">
+            <div class="modal-content error">
+                <h3>❌ 游戏错误</h3>
+                <p id="error-message"></p>
+                <button id="error-back-btn" class="btn">返回主菜单</button>
+            </div>
+        </div>
+
+        <!-- 结局界面 -->
+        <div id="ending-screen" class="screen">
+            <h2>游戏结束</h2>
+            <div id="ending-content"></div>
+            <button id="ending-menu-btn" class="btn primary">返回主菜单</button>
+        </div>
+    </div>
+
+    <script type="module" src="src/main.js"></script>
+</body>
+</html>
