@@ -606,11 +606,11 @@ this.inputs = {
 
                 // 添加到游戏列表
                 this.games.push(gameData);
-                
-                // 更新UI
-                this.selectGame(this.currentGame.id);
+
+                // 刷新游戏列表显示（不调用selectGame，因为新导入的游戏还没保存到后端）
+                this.renderGameList();
                 this.saveData();
-                
+
                 alert('游戏导入成功！请保存到后端。');
             } catch (error) {
                 console.error('导入失败:', error);
@@ -713,9 +713,16 @@ this.inputs = {
         try {
             const response = await fetch(`/api/games/${gameId}`);
             if (!response.ok) {
-                throw new Error('加载游戏失败');
+                // 后端找不到，检查本地是否有这个游戏
+                const localGame = this.games.find(g => g.id === gameId);
+                if (localGame) {
+                    this.currentGame = localGame;
+                } else {
+                    throw new Error('加载游戏失败');
+                }
+            } else {
+                this.currentGame = await response.json();
             }
-            this.currentGame = await response.json();
         } catch (err) {
             console.error('加载游戏失败:', err);
             return;
