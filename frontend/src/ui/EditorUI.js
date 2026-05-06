@@ -821,13 +821,7 @@ this.inputs = {
         this.panels.storyViz.classList.add('hidden');
         this.panels.gameMeta.classList.remove('hidden');
 
-        // 根据当前激活的tab决定渲染方式
-        const activeTab = document.querySelector('.tab-btn.active');
-        if (activeTab && activeTab.dataset.panel === 'game-info') {
-            this.renderGameList();
-        } else {
-            this.renderSelectedGameOnly();
-        }
+        this.refreshSidebarGameList();
     }
 
     updateCurrentGame() {
@@ -845,7 +839,23 @@ this.inputs = {
         this.currentGame.bgmVolume = parseInt(this.inputs.bgmVolume?.value) || 80;
 
         this.saveData();
-        this.renderGameList();
+        this.refreshSidebarGameList();
+    }
+
+    refreshSidebarGameList(panelName) {
+        const activePanel = panelName || document.querySelector('.tab-btn.active')?.dataset.panel;
+        
+        if (activePanel === 'game-info') {
+            this.renderGameList();
+        } else if (this.currentGame) {
+            this.renderSelectedGameOnly();
+        } else {
+            // 如果不是游戏信息页且没有选中游戏，不显示所有游戏列表，显示提示
+            const container = document.getElementById('game-list');
+            if (container) {
+                container.innerHTML = '<div class="empty-state"><p>请先选择一个游戏</p></div>';
+            }
+        }
     }
 
     async deleteGame(gameId) {
@@ -2176,14 +2186,11 @@ this.inputs = {
             this.panels.gameMeta.classList.remove('hidden');
             sidebarGameList.classList.remove('hidden');
             sidebarNodeTree.classList.add('hidden');
-            this.renderGameList();
         } else if (panelName === 'node-editor') {
+            sidebarGameList.classList.remove('hidden');
             if (this.currentGame) {
-                sidebarGameList.classList.remove('hidden');
                 sidebarNodeTree.classList.remove('hidden');
-                this.renderSelectedGameOnly();
             } else {
-                sidebarGameList.classList.remove('hidden');
                 sidebarNodeTree.classList.add('hidden');
             }
             if (!this.currentNode && this.currentGame?.nodes?.length > 0) {
@@ -2198,36 +2205,23 @@ this.inputs = {
             this.panels.items.classList.remove('hidden');
             sidebarGameList.classList.remove('hidden');
             sidebarNodeTree.classList.add('hidden');
-            if (this.currentGame) {
-                this.renderSelectedGameOnly();
-            } else {
-                this.renderGameList();
-            }
             await this.reloadGameData();
             this.renderItems();
         } else if (panelName === 'assets') {
             this.panels.assets.classList.remove('hidden');
             sidebarGameList.classList.remove('hidden');
             sidebarNodeTree.classList.add('hidden');
-            if (this.currentGame) {
-                this.renderSelectedGameOnly();
-            } else {
-                this.renderGameList();
-            }
             await this.loadAssetsForCurrentGame();
             this.renderAssets();
         } else if (panelName === 'storyViz') {
             this.panels.storyViz.classList.remove('hidden');
             sidebarGameList.classList.remove('hidden');
             sidebarNodeTree.classList.add('hidden');
-            if (this.currentGame) {
-                this.renderSelectedGameOnly();
-            } else {
-                this.renderGameList();
-            }
             await this.reloadGameData();
             this.renderStoryViz();
         }
+
+        this.refreshSidebarGameList(panelName);
     }
 
     renderSelectedGameOnly() {
